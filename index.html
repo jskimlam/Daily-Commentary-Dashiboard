@@ -3463,7 +3463,8 @@ function copySummaryHtml(){
     const commentEl=tds[4].querySelector('.sum-comment');
     const comment=txt(commentEl)||txt(tds[4]);
     const factors=Array.from(tds[4].querySelectorAll('.sum-factor')).map(f=>txt(f)).filter(Boolean);
-    const factorColor=colorOf(tds[4]);
+    const factorBox=tds[4].querySelector('.sum-factors');
+    const factorColor=colorOf(factorBox||tds[4]);
 
     plain.push('');
     plain.push('■ '+name);
