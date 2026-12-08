@@ -3422,6 +3422,11 @@ function copyMsg(){
 }
 
 // ── 요약 표 → 아웃룩/워드 서식 유지 복사 ──
+// 아웃룩(데스크톱, Word HTML 엔진)의 '원본 서식 유지' 붙여넣기가 안정적으로 되도록
+//  (1) 테두리를 Word 호환 mso-* 속성과 함께 지정하고,
+//  (2) td 안의 div 대신 p/br만 쓰고,
+//  (3) 셀 폭을 HTML width 속성으로 고정하며,
+//  (4) 브라우저 네이티브 선택 복사(Windows CF_HTML)를 먼저 시도한다.
 function copySummaryHtml(){
   if(!curDate){toast('날짜를 먼저 선택하세요','err');return;}
   const tableEl=document.querySelector('#daily-summary .daily-summary-table');
@@ -3430,10 +3435,16 @@ function copySummaryHtml(){
 
   const upC='#DC2626',dnC='#1D4ED8',fltC='#111827';
   const font="font-family:'Malgun Gothic','맑은 고딕',Arial,sans-serif;";
-  const cell='border:1px solid #111111;padding:9px 10px;vertical-align:middle;'+font+'font-size:12px;color:#111827;';
+  const mono="font-family:'Consolas','Courier New',monospace;";
+  const serif="font-family:Georgia,'Times New Roman',serif;";
+  // Word/Outlook은 border 축약형만 있으면 테두리를 떨어뜨리는 경우가 있어 mso-border-alt를 함께 넣는다.
+  const bd='border:solid #111111 1.0pt;mso-border-alt:solid #111111 .5pt;';
+  const cell=bd+'padding:8px 10px;vertical-align:middle;'+font+'font-size:12px;color:#111827;';
+  const W=[140,85,80,90];   // 품목·가격·변동폭·등락 폭(px), 시황 칸은 나머지 폭
   const colorOf=td=>/sum-up/.test(String(td.className))?upC:/sum-dn/.test(String(td.className))?dnC:fltC;
   const txt=el=>String((el&&el.textContent)||'').replace(/\s+/g,' ').trim();
   const txtBr=el=>{const c=el.cloneNode(true);c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));return c.textContent;};
+  const P=(style,inner)=>'<p style="margin:0;'+style+'">'+inner+'</p>';
 
   const plain=[];
   plain.push('DAILY MARKET SUMMARY · '+curDate);
@@ -3460,24 +3471,30 @@ function copySummaryHtml(){
     factors.forEach(f=>plain.push('  • '+f));
 
     const factorHtml=factors.length
-      ?'<div style="margin-top:5px;font-size:11px;line-height:1.5;font-weight:bold;color:'+factorColor+';'+font+'">'+factors.map(f=>'• '+escHtml(f)).join('<br>')+'</div>'
+      ?P('margin-top:3px;font-size:11px;line-height:1.5;font-weight:bold;color:'+factorColor+';'+font,factors.map(f=>'• '+escHtml(f)).join('<br>'))
       :'';
     return '<tr>'
-      +'<td style="'+cell+'text-align:center;"><span style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;color:#111827;">'+escHtml(name)+'</span></td>'
-      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-family:\'Consolas\',\'Courier New\',monospace;font-size:13px;font-weight:bold;color:'+colorOf(tds[1])+';">'+escHtml(price)+'</span></td>'
-      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-family:\'Consolas\',\'Courier New\',monospace;font-size:13px;font-weight:bold;color:'+colorOf(tds[2])+';">'+escHtml(chg)+'</span></td>'
-      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-size:13px;font-weight:bold;color:'+dirColor+';">'+escHtml(dirTxt)+(pctTxt?'<br>'+escHtml(pctTxt):'')+'</span></td>'
-      +'<td style="'+cell+'"><div style="font-size:12px;line-height:1.55;font-weight:bold;color:#111827;'+font+'">'+escHtml(comment)+'</div>'+factorHtml+'</td>'
+      +'<td width="'+W[0]+'" style="'+cell+'text-align:center;">'+P(serif+'font-size:13px;font-weight:bold;color:#111827;',escHtml(name))+'</td>'
+      +'<td width="'+W[1]+'" style="'+cell+'text-align:center;">'+P(mono+'font-size:13px;font-weight:bold;color:'+colorOf(tds[1])+';',escHtml(price))+'</td>'
+      +'<td width="'+W[2]+'" style="'+cell+'text-align:center;">'+P(mono+'font-size:13px;font-weight:bold;color:'+colorOf(tds[2])+';',escHtml(chg))+'</td>'
+      +'<td width="'+W[3]+'" style="'+cell+'text-align:center;">'+P('font-size:13px;font-weight:bold;color:'+dirColor+';',escHtml(dirTxt)+(pctTxt?'<br>'+escHtml(pctTxt):''))+'</td>'
+      +'<td style="'+cell+'">'+P('font-size:12px;line-height:1.5;font-weight:bold;color:#111827;',escHtml(comment))+factorHtml+'</td>'
       +'</tr>';
   }).join('');
 
-  const th='border:1px solid #111111;padding:6px 8px;background:#E5E7EB;font-weight:bold;font-size:11px;color:#111827;text-align:center;'+font;
-  const htmlPayload='<table cellpadding="0" cellspacing="0" border="1" style="width:100%;border-collapse:collapse;border:1px solid #111827;'+font+'font-size:12px;color:#111827;background:#ffffff;">'
+  const th=bd+'padding:6px 8px;background:#E5E7EB;font-weight:bold;font-size:11px;color:#111827;text-align:center;'+font;
+  const htmlPayload='<table cellpadding="0" cellspacing="0" border="1" width="100%" style="width:100%;border-collapse:collapse;table-layout:fixed;mso-table-lspace:0pt;mso-table-rspace:0pt;mso-table-layout-alt:fixed;border:solid #111827 1.0pt;mso-border-alt:solid #111827 .5pt;mso-border-insideh:.5pt solid #111827;mso-border-insidev:.5pt solid #111827;'+font+'font-size:12px;color:#111827;background:#ffffff;">'
     +'<tbody>'
-    +'<tr><td colspan="5" style="background:#111827;color:#ffffff;padding:10px 14px;font-weight:bold;font-size:14px;border:1px solid #111827;'+font+'">DAILY MARKET SUMMARY&nbsp;&nbsp;·&nbsp;&nbsp;'+escHtml(curDate)+'<div style="font-size:10px;font-weight:normal;color:#D1D5DB;margin-top:3px;'+font+'">코멘터리 원인 → FACTOR 근거 자동연결</div></td></tr>'
-    +'<tr><td style="'+th+'">품목</td><td style="'+th+'">가격</td><td style="'+th+'">변동폭</td><td style="'+th+'">등락</td><td style="'+th+'">시황</td></tr>'
+    +'<tr><td colspan="5" width="100%" style="'+bd+'background:#111827;color:#ffffff;padding:10px 14px;'+font+'">'
+      +P('font-size:14px;font-weight:bold;color:#ffffff;'+font,'DAILY MARKET SUMMARY&nbsp;&nbsp;·&nbsp;&nbsp;'+escHtml(curDate))
+      +P('margin-top:3px;font-size:10px;font-weight:normal;color:#D1D5DB;'+font,'코멘터리 원인 → FACTOR 근거 자동연결')
+    +'</td></tr>'
+    +'<tr><td width="'+W[0]+'" style="'+th+'">품목</td><td width="'+W[1]+'" style="'+th+'">가격</td><td width="'+W[2]+'" style="'+th+'">변동폭</td><td width="'+W[3]+'" style="'+th+'">등락</td><td style="'+th+'">시황</td></tr>'
     +htmlRows
     +'</tbody></table>';
+
+  // Windows 클립보드의 CF_HTML 규격(StartFragment/EndFragment)까지 맞춰 둔 완전한 문서
+  const htmlDoc='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><!--StartFragment-->'+htmlPayload+'<!--EndFragment--></body></html>';
 
   const textPayload=plain.join('\n');
   const done=()=>toast('✅ 요약 표(테두리 포함) 복사 완료 — 메일에 붙여넣기 하세요','ok');
@@ -3495,10 +3512,12 @@ function copySummaryHtml(){
     if(ok)done();else toast('❌ 클립보드 복사 실패','err');
   }
 
-  function fallbackCopyHtml(){
+  // 1) 브라우저 네이티브 선택 복사 → Windows에서는 CF_HTML 포맷으로 들어가 데스크톱 아웃룩이 가장 잘 읽는다.
+  //    display:none/visibility:hidden이면 선택 복사가 안 되므로 화면 밖에 실제 레이아웃으로 렌더한다.
+  function copyViaSelection(){
     const holder=document.createElement('div');
-    holder.setAttribute('contenteditable','true');
-    holder.style.cssText='position:fixed;left:-9999px;top:0;width:900px;background:#ffffff;';
+    holder.style.cssText='position:fixed;left:-9999px;top:0;width:900px;background:#ffffff;opacity:0;pointer-events:none;';
+    holder.setAttribute('aria-hidden','true');
     holder.innerHTML=htmlPayload;
     document.body.appendChild(holder);
     let ok=false;
@@ -3509,25 +3528,33 @@ function copySummaryHtml(){
       sel.removeAllRanges();
       sel.addRange(range);
       ok=document.execCommand('copy');
-      sel.removeAllRanges();
-    }catch(e){ok=false;}
+    }catch(e){
+      console.warn('Selection copy failed:',e);
+      ok=false;
+    }
+    try{window.getSelection().removeAllRanges();}catch(e){}
     document.body.removeChild(holder);
-    if(ok)done();else fallbackCopyText();
+    return ok;
   }
 
-  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext){
+  // 2) Clipboard API (htmlPayload를 CF_HTML 문서로 감싸서 기록)
+  function copyViaClipboardApi(){
+    if(!(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext)){fallbackCopyText();return;}
     navigator.clipboard.write([new ClipboardItem({
-      'text/html':new Blob([htmlPayload],{type:'text/html'}),
+      'text/html':new Blob([htmlDoc],{type:'text/html'}),
       'text/plain':new Blob([textPayload],{type:'text/plain'})
     })]).then(done).catch(err=>{
       console.warn('ClipboardItem write failed, fallback:',err);
-      fallbackCopyHtml();
+      fallbackCopyText();
     });
+  }
+
+  if(copyViaSelection()){
+    done();
   }else{
-    fallbackCopyHtml();
+    copyViaClipboardApi();
   }
 }
-
 loadData();
 </script>
 </body>
