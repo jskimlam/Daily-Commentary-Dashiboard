@@ -3444,7 +3444,8 @@ function copySummaryHtml(){
   const colorOf=td=>/sum-up/.test(String(td.className))?upC:/sum-dn/.test(String(td.className))?dnC:fltC;
   const txt=el=>String((el&&el.textContent)||'').replace(/\s+/g,' ').trim();
   const txtBr=el=>{const c=el.cloneNode(true);c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));return c.textContent;};
-  const P=(style,inner)=>'<p style="margin:0;'+style+'">'+inner+'</p>';
+  // Word는 <p>에 기본 문단 간격을 넣으므로 mso-para-margin까지 0으로 고정한다.
+  const P=(style,inner)=>'<p style="margin:0;mso-para-margin:0;mso-para-margin-top:0;mso-para-margin-bottom:0;'+style+'">'+inner+'</p>';
 
   const plain=[];
   plain.push('DAILY MARKET SUMMARY · '+curDate);
@@ -3471,14 +3472,14 @@ function copySummaryHtml(){
     factors.forEach(f=>plain.push('  • '+f));
 
     const factorHtml=factors.length
-      ?P('margin-top:3px;font-size:11px;line-height:1.5;font-weight:bold;color:'+factorColor+';'+font,factors.map(f=>'• '+escHtml(f)).join('<br>'))
+      ?P('margin-top:3px;font-size:11px;line-height:150%;font-weight:bold;color:'+factorColor+';'+font,factors.map(f=>'• '+escHtml(f)).join('<br>'))
       :'';
     return '<tr>'
       +'<td width="'+W[0]+'" style="'+cell+'text-align:center;">'+P(serif+'font-size:13px;font-weight:bold;color:#111827;',escHtml(name))+'</td>'
       +'<td width="'+W[1]+'" style="'+cell+'text-align:center;">'+P(mono+'font-size:13px;font-weight:bold;color:'+colorOf(tds[1])+';',escHtml(price))+'</td>'
       +'<td width="'+W[2]+'" style="'+cell+'text-align:center;">'+P(mono+'font-size:13px;font-weight:bold;color:'+colorOf(tds[2])+';',escHtml(chg))+'</td>'
       +'<td width="'+W[3]+'" style="'+cell+'text-align:center;">'+P('font-size:13px;font-weight:bold;color:'+dirColor+';',escHtml(dirTxt)+(pctTxt?'<br>'+escHtml(pctTxt):''))+'</td>'
-      +'<td style="'+cell+'">'+P('font-size:12px;line-height:1.5;font-weight:bold;color:#111827;',escHtml(comment))+factorHtml+'</td>'
+      +'<td style="'+cell+'">'+P('font-size:12px;line-height:150%;font-weight:bold;color:#111827;',escHtml(comment))+factorHtml+'</td>'
       +'</tr>';
   }).join('');
 
