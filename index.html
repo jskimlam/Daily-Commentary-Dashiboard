@@ -1195,6 +1195,7 @@ table{max-width:100%;}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-outline" onclick="dlReportImage()">📷 상세 이미지</button>
           <button class="btn btn-outline" onclick="dlReportPdf()">🖨 PDF</button>
+          <button class="btn btn-outline" onclick="copySummaryHtml()">📋 요약 복사</button>
           <button class="btn btn-outline" onclick="copyMsg()">💬 메신저</button>
         </div>
       </div>
@@ -3417,6 +3418,113 @@ function copyMsg(){
       .catch(()=>fallbackCopy(msg));
   }else{
     fallbackCopy(msg);
+  }
+}
+
+// ── 요약 표 → 아웃룩/워드 서식 유지 복사 ──
+function copySummaryHtml(){
+  if(!curDate){toast('날짜를 먼저 선택하세요','err');return;}
+  const tableEl=document.querySelector('#daily-summary .daily-summary-table');
+  const rows=tableEl?Array.from(tableEl.querySelectorAll('tbody tr')).filter(tr=>tr.children.length>=5):[];
+  if(!tableEl||rows.length===0){toast('❌ 복사할 요약 표가 없습니다','err');return;}
+
+  const upC='#DC2626',dnC='#1D4ED8',fltC='#111827';
+  const font="font-family:'Malgun Gothic','맑은 고딕',Arial,sans-serif;";
+  const cell='border:1px solid #111111;padding:9px 10px;vertical-align:middle;'+font+'font-size:12px;color:#111827;';
+  const colorOf=td=>/sum-up/.test(String(td.className))?upC:/sum-dn/.test(String(td.className))?dnC:fltC;
+  const txt=el=>String((el&&el.textContent)||'').replace(/\s+/g,' ').trim();
+  const txtBr=el=>{const c=el.cloneNode(true);c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));return c.textContent;};
+
+  const plain=[];
+  plain.push('DAILY MARKET SUMMARY · '+curDate);
+  plain.push('코멘터리 원인 → FACTOR 근거 자동연결');
+
+  const htmlRows=rows.map(tr=>{
+    const tds=Array.from(tr.children);
+    const name=txt(tds[0]);
+    const price=txt(tds[1]);
+    const chg=txt(tds[2]);
+    const dirColor=colorOf(tds[3]);
+    const dirLines=txtBr(tds[3]).split('\n').map(s=>s.trim()).filter(Boolean);
+    const dirTxt=dirLines[0]||'';
+    const pctTxt=dirLines.slice(1).join(' ')||'';
+    const commentEl=tds[4].querySelector('.sum-comment');
+    const comment=txt(commentEl)||txt(tds[4]);
+    const factors=Array.from(tds[4].querySelectorAll('.sum-factor')).map(f=>txt(f)).filter(Boolean);
+    const factorColor=colorOf(tds[4]);
+
+    plain.push('');
+    plain.push('■ '+name);
+    plain.push('가격: '+price+'  |  변동폭: '+chg+'  |  등락: '+dirTxt+' '+(pctTxt||''));
+    plain.push('시황: '+comment);
+    factors.forEach(f=>plain.push('  • '+f));
+
+    const factorHtml=factors.length
+      ?'<div style="margin-top:5px;font-size:11px;line-height:1.5;font-weight:bold;color:'+factorColor+';'+font+'">'+factors.map(f=>'• '+escHtml(f)).join('<br>')+'</div>'
+      :'';
+    return '<tr>'
+      +'<td style="'+cell+'text-align:center;"><span style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;color:#111827;">'+escHtml(name)+'</span></td>'
+      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-family:\'Consolas\',\'Courier New\',monospace;font-size:13px;font-weight:bold;color:'+colorOf(tds[1])+';">'+escHtml(price)+'</span></td>'
+      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-family:\'Consolas\',\'Courier New\',monospace;font-size:13px;font-weight:bold;color:'+colorOf(tds[2])+';">'+escHtml(chg)+'</span></td>'
+      +'<td style="'+cell+'text-align:center;white-space:nowrap;"><span style="font-size:13px;font-weight:bold;color:'+dirColor+';">'+escHtml(dirTxt)+(pctTxt?'<br>'+escHtml(pctTxt):'')+'</span></td>'
+      +'<td style="'+cell+'"><div style="font-size:12px;line-height:1.55;font-weight:bold;color:#111827;'+font+'">'+escHtml(comment)+'</div>'+factorHtml+'</td>'
+      +'</tr>';
+  }).join('');
+
+  const th='border:1px solid #111111;padding:6px 8px;background:#E5E7EB;font-weight:bold;font-size:11px;color:#111827;text-align:center;'+font;
+  const htmlPayload='<table cellpadding="0" cellspacing="0" border="1" style="width:100%;border-collapse:collapse;border:1px solid #111827;'+font+'font-size:12px;color:#111827;background:#ffffff;">'
+    +'<tbody>'
+    +'<tr><td colspan="5" style="background:#111827;color:#ffffff;padding:10px 14px;font-weight:bold;font-size:14px;border:1px solid #111827;'+font+'">DAILY MARKET SUMMARY&nbsp;&nbsp;·&nbsp;&nbsp;'+escHtml(curDate)+'<div style="font-size:10px;font-weight:normal;color:#D1D5DB;margin-top:3px;'+font+'">코멘터리 원인 → FACTOR 근거 자동연결</div></td></tr>'
+    +'<tr><td style="'+th+'">품목</td><td style="'+th+'">가격</td><td style="'+th+'">변동폭</td><td style="'+th+'">등락</td><td style="'+th+'">시황</td></tr>'
+    +htmlRows
+    +'</tbody></table>';
+
+  const textPayload=plain.join('\n');
+  const done=()=>toast('✅ 요약 표(테두리 포함) 복사 완료 — 메일에 붙여넣기 하세요','ok');
+
+  function fallbackCopyText(){
+    const ta=document.createElement('textarea');
+    ta.value=textPayload;
+    ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;left:-9999px;top:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok=false;
+    try{ok=document.execCommand('copy');}catch(e){ok=false;}
+    document.body.removeChild(ta);
+    if(ok)done();else toast('❌ 클립보드 복사 실패','err');
+  }
+
+  function fallbackCopyHtml(){
+    const holder=document.createElement('div');
+    holder.setAttribute('contenteditable','true');
+    holder.style.cssText='position:fixed;left:-9999px;top:0;width:900px;background:#ffffff;';
+    holder.innerHTML=htmlPayload;
+    document.body.appendChild(holder);
+    let ok=false;
+    try{
+      const sel=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(holder);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      ok=document.execCommand('copy');
+      sel.removeAllRanges();
+    }catch(e){ok=false;}
+    document.body.removeChild(holder);
+    if(ok)done();else fallbackCopyText();
+  }
+
+  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext){
+    navigator.clipboard.write([new ClipboardItem({
+      'text/html':new Blob([htmlPayload],{type:'text/html'}),
+      'text/plain':new Blob([textPayload],{type:'text/plain'})
+    })]).then(done).catch(err=>{
+      console.warn('ClipboardItem write failed, fallback:',err);
+      fallbackCopyHtml();
+    });
+  }else{
+    fallbackCopyHtml();
   }
 }
 
